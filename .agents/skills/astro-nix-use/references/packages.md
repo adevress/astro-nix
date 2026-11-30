@@ -27,6 +27,10 @@ All packages below are attributes of the merged set returned by the repo root `d
 | `hello` | trivial test package | smoke-test the setup |
 | `pocketfft` | Header-only FFT library | installs `pocketfft_hdronly.h` and a `pocketfft` pkg-config file; used by CyberEther |
 | `limesuiteng` | LimeSuiteNG 25.1.0 driver/C++ API for LimeSDR | next-generation API required by CyberEther 2.x (Nixpkgs only has legacy `limesuite`) |
+| `cyberether` | CyberEther/Jetstream 2.0 signal-processing framework (Vulkan GUI, SDR stack, Python bindings) | CPU/Vulkan build; `jetstream.pc` exports `build_id`/`backends` |
+| `cyberetherCuda` | `cyberether` with the CUDA compute backend (`backends=cpu,cuda,vulkan`) | unfree CUDA redistributables; needs `config.nix`'s `allowUnfree` |
+| `defaultCudaPackages` | CUDA 13 namespace (nixpkgs `cudaPackages_13_0`) plus a `toolkit` attribute holding the merged Meson toolkit root | single CUDA argument for `cuda-hello`, `cyberetherCuda`, `stelline` and `torch-cuda`; recipes read `cudaPackages.toolkit` |
+| `stelline` | Stelline 1.0 GPU-accelerated radio-astronomy (ATA) plugin for CyberEther | built against `cyberetherCuda`; output is a `.cep` bundle in `share/stelline` |
 | `mpi-hello-cpp` | minimal Open MPI hello world (C++) | `srun --mpi=pmix_v5 nix run -f ./ mpi-hello-cpp` on Slurm |
 | `mpi-hello-python` | alias for `python3Packages.mpi-hello` | Python / mpi4py hello world |
 

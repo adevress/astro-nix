@@ -1,0 +1,11 @@
+--- a/src/dsp/correlator/launch_plan.hh	2026-11-28 17:32:26.334988058 +0100
++++ b/src/dsp/correlator/launch_plan.hh	2026-11-28 17:32:26.335334702 +0100
+@@ -5,7 +5,7 @@
+ #include <cstdint>
+ #include <string>
+ 
+-#include <jetstream/fmt/format.h>
++#include <jetstream/logger.hh>
+ #include <jetstream/tools/numeric.hh>
+ 
+ namespace Jetstream::Modules {

@@ -1,0 +1,12 @@
+--- a/subprojects/packagefiles/daqiri/meson.build	2026-11-28 17:30:39.231383512 +0100
++++ b/subprojects/packagefiles/daqiri/meson.build	2026-11-28 17:30:39.244551644 +0100
+@@ -79,6 +79,9 @@
+   '-DDAQIRI_ENABLE_GDS=0',
+   '-DDAQIRI_ENABLE_S3=0',
+   '-DDAQIRI_ENGINE_SOCKET=1',
++  # Use the system fmt instead of the fmt bundled with the vendored spdlog;
++  # jetstream headers include <fmt/...>, and mixing both redefines fmt internals.
++  '-DSPDLOG_FMT_EXTERNAL',
+ ]
+ 
+ numa_dep = cpp.find_library('numa', required: false)

@@ -1,6 +1,31 @@
-{ lib, pkgs }:
+{
+  lib,
+  pkgs,
+  astroConfig ? import ./config.nix,
+}:
 lib.makeScope pkgs.newScope (
-  self: with self; {
+  self:
+  let
+    # Single source of truth for the CUDA redistributables used by every
+    # CUDA-capable recipe below: CUDA 13, matching the CI runners and the
+    # official PyTorch cu130 wheels. The redistributables are unfree (see
+    # config.nix).
+    baseCudaPackages = pkgs.cudaPackages_13_0;
+
+    # The CUDA 13 namespace plus the merged toolkit root Meson's
+    # `dependency('cuda')` expects (see cuda-bundle/default.nix). Riding on
+    # the namespace keeps every recipe down to a single `cudaPackages`
+    # argument instead of a separate `cudaToolkit`.
+    defaultCudaPackages = baseCudaPackages // {
+      toolkit = self.callPackage ./cuda-bundle/default.nix {
+        cudaPackages = baseCudaPackages;
+      };
+    };
+  in
+  with self;
+  {
+    inherit defaultCudaPackages;
+
     # astro_pkgs
     hello = callPackage ./hello/default.nix { };
 
@@ -91,7 +116,7 @@ lib.makeScope pkgs.newScope (
     };
 
     aleaWithCuda = callPackage ./alea/default.nix {
-      cudaPackages = pkgs.cudaPackages;
+      cudaPackages = defaultCudaPackages;
     };
 
     # specialization of packaged
@@ -169,7 +194,7 @@ lib.makeScope pkgs.newScope (
 
     # Small CUDA test program, built hermetically with the Nix CUDA toolkit.
     cuda-hello = callPackage ./cuda-hello/default.nix {
-      cudaPackages = pkgs.cudaPackages_13_0;
+      cudaPackages = defaultCudaPackages;
       inherit (astroConfig) cudaArch;
     };
 
@@ -181,28 +206,26 @@ lib.makeScope pkgs.newScope (
     ]);
 
     cyberether = callPackage ./cyberether/default.nix {
-      inherit
-        meson
-        rapidyaml
-        pocketfft
-        limesuiteng
-        ;
-      qrencode = pkgs.qrencode;
-      tomlplusplus = pkgs.tomlplusplus;
-      # The local glfw/glm/nlohmann_json attrs are meson wrap bundles for the
-      # 1.x recipe; force the real Nixpkgs libraries for CyberEther 2.0.
+      # CUDA is a separate variant (cyberetherCuda); keep this build CPU/Vulkan
+      # only instead of letting `callPackage` inject nixpkgs' default
+      # `cudaPackages` from the surrounding scope.
+      cudaPackages = null;
+      # These names also exist as astro-nix scope attributes (the legacy 1.x
+      # meson wrap bundles); scope attrs shadow Nixpkgs, so pin the real
+      # CyberEther 2.0 libraries explicitly.
       glfw = pkgs.glfw;
       glm = pkgs.glm;
-      fmt = pkgs.fmt;
       nlohmann_json = pkgs.nlohmann_json;
-      zeromq = pkgs.zeromq;
-      httplib = httplibSystem;
       nanobench = pkgs.nanobench;
       robin-map = pkgs.robin-map;
       stb = pkgs.stb;
-      miniz = pkgs.miniz;
-      miniaudio = pkgs.miniaudio;
-      tree-sitter = pkgs.tree-sitter;
+      # Recipe name `rtlsdr` differs from the Nixpkgs attribute `rtl-sdr`, so
+      # `callPackage` cannot infer it.
+      rtlsdr = pkgs.rtl-sdr;
+      # `callPackage` would take the unpatched Nixpkgs builds; use the astro-nix
+      # ones (pinned/bumped source) instead.
+      httplib = httplibSystem;
+      hackrf = hackrfSystem;
       tree-sitter-grammars = pkgs.tree-sitter.withPlugins (p: [
         p.tree-sitter-python
         p.tree-sitter-markdown
@@ -211,17 +234,22 @@ lib.makeScope pkgs.newScope (
         p.tree-sitter-cpp
         p.tree-sitter-json
       ]);
-      catch2_3 = pkgs.catch2_3;
-      rtlsdr = pkgs.rtl-sdr;
-      airspy = pkgs.airspy;
-      airspyhf = pkgs.airspyhf;
-      hackrf = hackrfSystem;
-      libbladeRF = pkgs.libbladeRF;
-      libad9361 = pkgs.libad9361;
-      libiio = pkgs.libiio;
-      libusb1 = pkgs.libusb1;
       geodata = callPackage ./cyberether/geodata/default.nix { };
       python3 = cyberetherPython;
+    };
+
+    # CUDA build of CyberEther/Jetstream. Stelline refuses to configure against
+    # a non-CUDA SDK (`build_id` must end in `-cuda`), so it is built on top of
+    # this variant rather than the CPU/Vulkan `cyberether` above.
+    cyberetherCuda = cyberether.override {
+      cudaPackages = defaultCudaPackages;
+    };
+
+    # Stelline - GPU-accelerated radio astronomy (ATA) Jetstream plugin.
+    # Requires the CUDA Jetstream SDK (`cyberetherCuda`).
+    stelline = callPackage ./stelline/default.nix {
+      cyberether = cyberetherCuda;
+      cudaPackages = defaultCudaPackages;
     };
 
     # py_astro_pkgs
@@ -321,7 +349,7 @@ lib.makeScope pkgs.newScope (
         # separate from the nixpkgs `torch-bin` default wheel and the
         # `torchWithCuda` source build.
         torch-cuda = final.callPackage ./torch-cuda {
-          cudaPackages = pkgs.cudaPackages_13_0;
+          cudaPackages = defaultCudaPackages;
         };
 
         ddf-pipeline_dev =

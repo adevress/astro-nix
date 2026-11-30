@@ -2,7 +2,7 @@
 
 A minimal CUDA program (vector add) used to validate the [`NixGpu`](../nixgpu)
 wrapper.  It is built hermetically with the Nix CUDA toolkit (CUDA 13.0,
-`cudaPackages_13_0`) and links the Nix CUDA runtime, but at runtime it needs
+astro-nix `defaultCudaPackages`) and links the Nix CUDA runtime, but at runtime it needs
 the **host** kernel-mode driver (`libcuda.so.1`).
 
 ```console

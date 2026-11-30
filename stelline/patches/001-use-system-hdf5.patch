@@ -1,0 +1,27 @@
+--- a/meson/loaders/hdf5/meson.build
++++ b/meson/loaders/hdf5/meson.build
+@@ -1,21 +1,6 @@
+-# HDF5 upstream only supports CMake, so it cannot follow the plain
+-# subproject path used by the other wraps.
+-cmake = import('cmake')
+-hdf5_options = cmake.subproject_options()
+-hdf5_options.add_cmake_defines({
+-    'BUILD_SHARED_LIBS': false,
+-    'BUILD_STATIC_LIBS': true,
+-    'CMAKE_POSITION_INDEPENDENT_CODE': true,
+-    'HDF5_BUILD_CPP_LIB': false,
+-    'HDF5_BUILD_EXAMPLES': false,
+-    'HDF5_BUILD_FORTRAN': false,
+-    'HDF5_BUILD_HL_LIB': false,
+-    'HDF5_BUILD_JAVA': false,
+-    'HDF5_BUILD_TOOLS': false,
+-})
+-
+-hdf5_dep = cmake.subproject('hdf5', options: hdf5_options).dependency('hdf5-static')
+-meson.override_dependency('hdf5', hdf5_dep)
++# HDF5 is provided by Nixpkgs (pkg-config) instead of the pinned CMake
++# subproject (see the stelline recipe: subprojects/hdf5.wrap is removed).
++dependency('hdf5', required: true)
+ 
+ deps = [
+     subproject(

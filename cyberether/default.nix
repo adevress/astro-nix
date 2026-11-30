@@ -107,9 +107,16 @@
   tomlplusplus,
   # Offline geodata bundle (resources/geodata/fetch.py cache entry).
   geodata,
+  # CUDA support. Pass astro-nix `defaultCudaPackages` (the CUDA 13 namespace,
+  # which carries the `toolkit` attribute with the merged root Meson's
+  # `dependency('cuda')` expects; see cuda-bundle/default.nix). `null` builds
+  # the CPU/Vulkan variant.
+  cudaPackages ? null,
 }:
 
 let
+  cudaSupport = cudaPackages != null;
+
   # fetch.py looks the archive up as `<manifest sha256>.bin` in its cache dir.
   geodataCacheName = "d4b613a015c961580dd4a030f7f5dec31330820334656010d767eaef6c049412.bin";
 
@@ -232,7 +239,8 @@ stdenv.mkDerivation {
     wayland-scanner
     wayland-protocols
     git
-  ];
+  ]
+  ++ lib.optionals cudaSupport [ cudaPackages.cuda_nvcc ];
 
   buildInputs = [
     vulkan-headers
@@ -291,7 +299,14 @@ stdenv.mkDerivation {
     libusb1
     pocketfft
     limesuiteng
-  ];
+  ]
+  ++ lib.optionals cudaSupport [ cudaPackages.toolkit ];
+
+  # Meson's `dependency('cuda')` locates the toolkit through CUDA_PATH; the
+  # CUDA loader then enables the CUDA compute backend automatically.
+  env = lib.optionalAttrs cudaSupport {
+    CUDA_PATH = "${cudaPackages.toolkit}";
+  };
 
   # Meson keeps every /nix/store entry the linker (ld-wrapper) put in
   # DT_RPATH/DT_RUNPATH, including entries it classifies as build-only
@@ -399,7 +414,10 @@ stdenv.mkDerivation {
   '';
 
   meta = with lib; {
-    description = "CyberEther - multi-platform GPU-accelerated signal processing framework (Vulkan GUI + Superluminal Python bindings + SDR stack)";
+    description =
+      "CyberEther - multi-platform GPU-accelerated signal processing framework (Vulkan GUI + Superluminal Python bindings + SDR stack"
+      + lib.optionalString cudaSupport " + CUDA backend"
+      + ")";
     homepage = "https://cyberether.org";
     license = licenses.mit;
     mainProgram = "cyberether";

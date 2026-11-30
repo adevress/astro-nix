@@ -27,7 +27,7 @@ let
     pkgs
     // (import ./all_packages.nix {
       lib = pkgs.lib;
-      inherit pkgs;
+      inherit pkgs astroConfig;
     });
 in
 pkgSet

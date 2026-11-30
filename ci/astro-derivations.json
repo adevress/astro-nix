@@ -11,6 +11,8 @@
 			"ds9",
 			"astroPyEnv",
 			"cyberether",
+			"cyberetherCuda",
+			"stelline",
 			"cotter",
 			"alea",
 			"python3Packages.ddfacet",

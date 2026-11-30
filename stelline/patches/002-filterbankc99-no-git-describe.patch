@@ -1,0 +1,11 @@
+--- a/meson.build	2026-11-28 16:05:29.222855193 +0100
++++ b/meson.build	2026-11-28 16:05:29.224200324 +0100
+@@ -11,7 +11,7 @@
+ 
+ cfg_lst = configuration_data(
+   {
+-    'commit': run_command('git', 'describe', '--always', '--dirty', '--abbrev=9', check: true).stdout().strip(),
++    'commit': 'nix',
+     'version': meson.project_version(),
+     'build_type': get_option('buildtype'),
+   }
