@@ -110,6 +110,13 @@ lib.makeScope pkgs.newScope (
     # (Nixpkgs only has the legacy `limesuite` release).
     limesuiteng = callPackage ./limesuiteng/default.nix { };
 
+    # dojio — Linux io_uring async I/O library (generic C++, no astronomy
+    # dependency).  The scope's `nanobench` is the CyberEther meson subproject
+    # bundle, so the real Nixpkgs library is passed explicitly.
+    dojio = callPackage ./dojio/default.nix {
+      nanobench = pkgs.nanobench;
+    };
+
     # Generic C++ libraries (header only, no astronomy dependency)
     alea = callPackage ./alea/default.nix {
       cudaPackages = null; # host only build, free software, cacheable
