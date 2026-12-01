@@ -1,0 +1,14 @@
+diff --git a/src/viewport/capture/meson.build b/src/viewport/capture/meson.build
+index c0ba5a04..0576160c 100644
+--- a/src/viewport/capture/meson.build
++++ b/src/viewport/capture/meson.build
+@@ -28,7 +28,8 @@ if instance_remote_deps_found
+     src_lst += custom_target(
+         output : ['remote_viewer.cc'],
+         command : [py, files(meson.project_source_root() / 'resources/remote/fetch.py'),
+-                   'https://cdn.cyberether.org/remote/index.html.gz', '@OUTPUT@', 'RemoteViewerPageGzip'],
++                   'file://' + (meson.project_source_root() / '.cache/remote/index.html.gz'),
++                   '@OUTPUT@', 'RemoteViewerPageGzip'],
+     )
+ else
+     src_lst += files([

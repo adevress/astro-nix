@@ -2,10 +2,10 @@
 #
 # Features enabled: Vulkan GUI, Superluminal Python bindings (-Dpython=true),
 # the native SDR stack (BirriaSDR/RTLSDR/Airspy/AirspyHF/HackRF/LimeSDR-NG/
-# bladeRF/PlutoSDR), examples and tests.
+# bladeRF/PlutoSDR), the remote/headless streaming server (-Dremote=enabled,
+# backed by the system GStreamer stack), examples and tests.
 #
 # Optional heavy subprojects are disabled explicitly:
-#   * `remote`   (bundled static GStreamer: glib/libffi/pcre2/libnice/vpx/...)
 #   * `inference` (ONNX Runtime)
 #   * `terminal`  (libghostty-vt, which requires a Zig compiler)
 #   * `velopack`  (prebuilt auto-updater blob; see
@@ -43,6 +43,9 @@
 #                  the embedded nanobind subproject)
 #   * pocketfft   (025-use-system-pocketfft.patch, astro-nix package)
 #   * LimeSuiteNG (022-use-system-sdr.patch, astro-nix package)
+#   * GStreamer and its base/good/bad plugins
+#                 (026-use-system-gstreamer.patch, pkg-config + runtime plugin
+#                  registry) for the remote/headless streaming feature.
 #
 # Only the dependencies that are not packaged in Nixpkgs remain embedded:
 # nanobind, libmodes and BirriaSDR.
@@ -56,6 +59,7 @@
   cmake,
   meson,
   ninja,
+  makeWrapper,
   pkg-config,
   python3,
   glslang,
@@ -90,6 +94,12 @@
   libusb1,
   pocketfft,
   limesuiteng,
+  # Remote/headless streaming: Nixpkgs GStreamer (core + base/good/bad plugins)
+  # replaces upstream's bundled static `gstreamer-full` subproject.
+  gstreamer,
+  gst-plugins-base,
+  gst-plugins-good,
+  gst-plugins-bad,
   vulkan-headers,
   vulkan-loader,
   mesa,
@@ -119,6 +129,16 @@ let
 
   # fetch.py looks the archive up as `<manifest sha256>.bin` in its cache dir.
   geodataCacheName = "d4b613a015c961580dd4a030f7f5dec31330820334656010d767eaef6c049412.bin";
+
+  # Remote viewer page embedded into the binary by resources/remote/fetch.py.
+  # Upstream downloads it from the CyberEther CDN at build time; pin it here so
+  # the build stays offline and reproducible (see
+  # 027-remote-viewer-offline.patch).
+  remoteViewer = fetchurl {
+    name = "cyberether-remote-viewer.html.gz";
+    url = "https://cdn.cyberether.org/remote/index.html.gz";
+    sha256 = "31001ac8ebfe0219e99a7547f79f414308dbb6de3660ce5096a3f914010802c0";
+  };
 
   # Sources and wrapdb patch archives pinned by upstream's subprojects/*.wrap.
   # Keeping the upstream filename is required: meson looks the exact
@@ -227,6 +247,8 @@ stdenv.mkDerivation {
     ./patches/023-use-system-libusb.patch
     ./patches/024-use-system-robin-map.patch
     ./patches/025-use-system-pocketfft.patch
+    ./patches/026-use-system-gstreamer.patch
+    ./patches/027-remote-viewer-offline.patch
   ];
 
   nativeBuildInputs = [
@@ -239,6 +261,7 @@ stdenv.mkDerivation {
     wayland-scanner
     wayland-protocols
     git
+    makeWrapper
   ]
   ++ lib.optionals cudaSupport [ cudaPackages.cuda_nvcc ];
 
@@ -299,6 +322,10 @@ stdenv.mkDerivation {
     libusb1
     pocketfft
     limesuiteng
+    gstreamer
+    gst-plugins-base
+    gst-plugins-good
+    gst-plugins-bad
   ]
   ++ lib.optionals cudaSupport [ cudaPackages.toolkit ];
 
@@ -333,7 +360,7 @@ stdenv.mkDerivation {
     "--default-library=shared"
     "-Dtree-sitter-grammars=${tree-sitter-grammars}"
     "-Dpython=true"
-    "-Dremote=disabled"
+    "-Dremote=enabled"
     "-Dinference=disabled"
     "-Dterminal=disabled"
     "-Dvelopack=disabled"
@@ -352,6 +379,13 @@ stdenv.mkDerivation {
     # the checksum matches and no network access is attempted.
     mkdir -p .cache/geodata
     ln -s ${geodata} ".cache/geodata/${geodataCacheName}"
+
+    # --- offline remote viewer --------------------------------------------
+    # resources/remote/fetch.py normally downloads the web viewer from
+    # cdn.cyberether.org; 027-remote-viewer-offline.patch makes it read this
+    # pinned copy instead.
+    mkdir -p .cache/remote
+    ln -s ${remoteViewer} ".cache/remote/index.html.gz"
 
     # --- offline meson wrap cache -----------------------------------------
     # Every dependency that is available in Nixpkgs is provided through the
@@ -374,7 +408,10 @@ stdenv.mkDerivation {
       subprojects/libiio.wrap subprojects/libxml2.wrap subprojects/libusb.wrap \
       subprojects/libusb-browser.wrap subprojects/bladerf-no-os.wrap \
       subprojects/pocketfft.wrap subprojects/limesuiteng.wrap \
-      subprojects/velopack.wrap
+      subprojects/velopack.wrap \
+      subprojects/pcre2.wrap subprojects/libffi.wrap subprojects/glib.wrap \
+      subprojects/libsrtp2.wrap subprojects/vpx.wrap \
+      subprojects/gstreamer-full.wrap
 
     export MESON_PACKAGE_CACHE_DIR="$(pwd)/meson-cache"
     mkdir -p "$MESON_PACKAGE_CACHE_DIR"
@@ -392,6 +429,16 @@ stdenv.mkDerivation {
     mkdir -p "$out/share/cyberether"
     cp -r ../examples "$out/share/cyberether/examples"
     chmod -R u+w "$out/share/cyberether/examples"
+  '';
+
+  # The system GStreamer plugins live in separate Nixpkgs packages and are
+  # discovered through GST_PLUGIN_SYSTEM_PATH_1_0 at runtime. The Nixpkgs setup
+  # hook populates it while building, but the installed binary needs it baked in
+  # as well, otherwise remote streaming cannot find the required elements.
+  postFixup = ''
+    wrapProgram "$out/bin/cyberether" \
+      --prefix GST_PLUGIN_SYSTEM_PATH_1_0 : \
+      "${gstreamer}/lib/gstreamer-1.0:${gst-plugins-base}/lib/gstreamer-1.0:${gst-plugins-good}/lib/gstreamer-1.0:${gst-plugins-bad}/lib/gstreamer-1.0"
   '';
 
   doCheck = true;
@@ -415,7 +462,7 @@ stdenv.mkDerivation {
 
   meta = with lib; {
     description =
-      "CyberEther - multi-platform GPU-accelerated signal processing framework (Vulkan GUI + Superluminal Python bindings + SDR stack"
+      "CyberEther - multi-platform GPU-accelerated signal processing framework (Vulkan GUI + Superluminal Python bindings + SDR stack + remote streaming"
       + lib.optionalString cudaSupport " + CUDA backend"
       + ")";
     homepage = "https://cyberether.org";

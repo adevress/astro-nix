@@ -236,6 +236,12 @@ lib.makeScope pkgs.newScope (
       ]);
       geodata = callPackage ./cyberether/geodata/default.nix { };
       python3 = cyberetherPython;
+      # GStreamer lives under the `gst_all_1` scope in Nixpkgs, so
+      # `callPackage` cannot infer these attribute names on its own.
+      gstreamer = pkgs.gst_all_1.gstreamer;
+      gst-plugins-base = pkgs.gst_all_1.gst-plugins-base;
+      gst-plugins-good = pkgs.gst_all_1.gst-plugins-good;
+      gst-plugins-bad = pkgs.gst_all_1.gst-plugins-bad;
     };
 
     # CUDA build of CyberEther/Jetstream. Stelline refuses to configure against
