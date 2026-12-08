@@ -30,13 +30,13 @@ let
   # single source of truth for the upstream release tag: `src.rev` is derived
   # from it below.  Upstream derives the package/pkg-config version from the
   # in-tree VERSION file, which matches this tag again since v0.7.1.
-  version = "0.7.1";
+  version = "0.7.2";
 
   src = fetchFromGitHub {
     owner = "radiostreams";
     repo = "dojio";
     rev = "v${version}";
-    hash = "sha256-+Nj7L2Uk/e1VjQLoqDt6MCiII/WXj0kiN2cIka/wQjI=";
+    hash = "sha256-f58DWsNP0ELK52qr60NtE8SG6u3i885KvYxsYNamKlc=";
   };
 
   # Upstream's own recipe lives in the source tree.  Inside it `src`/`VERSION`
