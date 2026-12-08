@@ -19,6 +19,7 @@
 			"python3Packages.ddfacet",
 			"python3Packages.killms",
 			"python3Packages.ddf-pipeline",
-			"python3Packages.dp3"
+			"python3Packages.dp3",
+			"rastro_io"
 			] 
 }

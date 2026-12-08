@@ -103,6 +103,21 @@ lib.makeScope pkgs.newScope (
     libmodes = callPackage ./libmodes/default.nix { };
     stb = callPackage ./stb/default.nix { };
 
+    # xtensor-io is not packaged in nixpkgs 25.11; rastro-io needs it.
+    xtensor-io = callPackage ./xtensor-io/default.nix { };
+
+    # Nixpkgs 25.11 ships HighFive 2.10.1, whose API predates the 3.x rewrite
+    # used by rastro-io.  Keep the Nixpkgs recipe and bump only the source.
+    highfive = pkgs.highfive.overrideAttrs (finalAttrs: prev: {
+      version = "3.3.0";
+      src = pkgs.fetchFromGitHub {
+        owner = "highfive-devs";
+        repo = "highfive";
+        rev = "v${finalAttrs.version}";
+        hash = "sha256-BuDvoQgMdZIDHYwXqigM78DQ+WtT+K0FdXERMUjmXc0=";
+      };
+    });
+
     # Header-only FFT used by CyberEther's CPU FFT blocks.
     pocketfft = callPackage ./pocketfft/default.nix { };
 
@@ -172,6 +187,7 @@ lib.makeScope pkgs.newScope (
     };
     idg = callPackage ./idg/default.nix { inherit aocommon schaapcommon; };
     dysco = callPackage ./dysco/default.nix { inherit casacore; };
+    rastro_io = callPackage ./rastro_io/default.nix { inherit highfive xtensor-io; };
 
     # Test data shared by the DP3 test suite: the MWA MeasurementSet and a
     # pinned casacore measures snapshot (see test_data/default.nix).
